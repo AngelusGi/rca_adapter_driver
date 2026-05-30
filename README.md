@@ -71,35 +71,31 @@ Output: `build\Release\RcaCapture.dll`
 
 ## Installation on Windows 11
 
-### 1. Find your device's VID/PID (optional but recommended)
+### Option A — Installer (recommended for end users)
+
+1. Download **`RcaCapture-Setup.exe`** from the [Releases](../../releases) page
+2. Double-click it → *Avanti* → *Installa* → *Fine*
+3. Done — OBS will list **RCA Capture** as a video capture device
+
+> If Windows shows "Windows protected your PC", click *More info* → *Run anyway*
+> (the warning appears because the DLL is not EV code-signed; the code is fully
+> open-source and auditable).
+
+### Option B — Batch file (no installer)
+
+1. Download and extract the release ZIP
+2. Right-click `install.bat` → **Esegui come amministratore**
+3. Follow the on-screen messages
+
+### Option C — PowerShell (for developers / CI)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\identify_device.ps1
-```
-
-### 2. Enable test-signing (if the DLL is not EV-signed)
-
-```bat
-bcdedit /set testsigning on
-shutdown /r /t 0
-```
-
-> Skip this step if you have an EV code-signing certificate and sign
-> `RcaCapture.dll` and `rca_capture.cat` before installation.
-
-### 3. Install
-
-```powershell
-# Run as Administrator
 powershell -ExecutionPolicy Bypass -File .\tools\install_driver.ps1 -TestSign
 ```
 
-The script:
-1. Removes the existing (malicious) driver via `pnputil`
-2. Installs `rca_capture.inf` via `pnputil /add-driver`
-3. Copies `RcaCapture.dll` to `System32` and registers it with `regsvr32`
+---
 
-### 4. Use with OBS
+### Use with OBS
 
 1. Open OBS Studio
 2. *Sources* → **+** → *Video Capture Device*
@@ -111,12 +107,14 @@ The script:
 
 ## Uninstall
 
-```powershell
-regsvr32 /u C:\Windows\System32\RcaCapture.dll
-pnputil /remove-driver rca_capture.inf
-del C:\Windows\System32\RcaCapture.dll
-bcdedit /set testsigning off   # if you enabled it
-```
+- **Installer:** *Impostazioni → App → RCA Capture → Disinstalla*
+- **Batch:** right-click `uninstall.bat` → *Esegui come amministratore*
+- **Manual:**
+  ```bat
+  regsvr32 /u C:\Windows\System32\RcaCapture.dll
+  pnputil /remove-driver rca_capture.inf
+  del C:\Windows\System32\RcaCapture.dll
+  ```
 
 ---
 

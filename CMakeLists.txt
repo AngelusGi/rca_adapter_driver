@@ -67,26 +67,69 @@ EXPORTS
 ")
 
 # -----------------------------------------------------------------------
-# Installation helper (copies DLL + INF to a staging directory)
+# Install rules (used by CPack to build the package)
 # -----------------------------------------------------------------------
-install(TARGETS RcaCapture RUNTIME DESTINATION bin)
-install(FILES driver/rca_capture.inf DESTINATION driver)
-install(FILES tools/identify_device.ps1
-              tools/install_driver.ps1
-        DESTINATION tools)
+install(TARGETS RcaCapture RUNTIME DESTINATION .)
+install(FILES driver/rca_capture.inf              DESTINATION .)
+install(FILES installer/install.bat
+              installer/uninstall.bat             DESTINATION .)
+
+# -----------------------------------------------------------------------
+# CPack – NSIS installer  (cmake --build . --config Release --target package)
+# -----------------------------------------------------------------------
+set(CPACK_PACKAGE_NAME              "RCA Capture")
+set(CPACK_PACKAGE_VENDOR            "RCA Capture Open Driver")
+set(CPACK_PACKAGE_VERSION           "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
+    "Driver open-source per convertitore USB video VHS/RCA")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "RCA Capture")
+
+set(CPACK_GENERATOR "NSIS")
+
+# NSIS-specific settings
+set(CPACK_NSIS_DISPLAY_NAME      "RCA Capture ${PROJECT_VERSION}")
+set(CPACK_NSIS_PACKAGE_NAME      "RCA Capture")
+set(CPACK_NSIS_CONTACT           "https://github.com/AngelusGi/rca_adapter_driver")
+set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
+set(CPACK_NSIS_MODIFY_PATH       OFF)
+set(CPACK_NSIS_INSTALL_ROOT      "$PROGRAMFILES64")
+
+# Run our custom NSIS script instead of the auto-generated one.
+# CMake will still wrap it with the standard directory/uninstall boilerplate.
+set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS "
+    ; Remove existing (malicious) driver
+    nsExec::ExecToLog 'pnputil /remove-driver rca_capture.inf'
+
+    ; Install WinUSB INF
+    nsExec::ExecToLog 'pnputil /add-driver \\\"$INSTDIR\\\\rca_capture.inf\\\" /install'
+
+    ; Register DirectShow filter
+    CopyFiles /SILENT \\\"$INSTDIR\\\\RcaCapture.dll\\\" \\\"$SYSDIR\\\\RcaCapture.dll\\\"
+    ExecWait 'regsvr32 /s \\\"$SYSDIR\\\\RcaCapture.dll\\\"'
+")
+
+set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "
+    ExecWait 'regsvr32 /s /u \\\"$SYSDIR\\\\RcaCapture.dll\\\"'
+    Delete \\\"$SYSDIR\\\\RcaCapture.dll\\\"
+    nsExec::ExecToLog 'pnputil /remove-driver rca_capture.inf'
+")
+
+# Output filename
+set(CPACK_OUTPUT_FILE_PREFIX     "${CMAKE_BINARY_DIR}/installer")
+set(CPACK_PACKAGE_FILE_NAME      "RcaCapture-Setup-${PROJECT_VERSION}")
+
+include(CPack)
 
 # -----------------------------------------------------------------------
 # Build notes printed at configure time
 # -----------------------------------------------------------------------
 message(STATUS "")
 message(STATUS "=== RCA Capture Driver ===")
-message(STATUS "Build:   cmake --build . --config Release")
-message(STATUS "Install: cmake --install . --prefix <staging>")
+message(STATUS "Build DLL:       cmake --build . --config Release")
+message(STATUS "Build installer: cmake --build . --config Release --target package")
 message(STATUS "")
-message(STATUS "On the target Windows 11 machine:")
-message(STATUS "  1. bcdedit /set testsigning on   (if unsigned)")
-message(STATUS "  2. .\\tools\\install_driver.ps1")
-message(STATUS "  3. regsvr32 RcaCapture.dll")
-message(STATUS "  4. Open OBS > Sources > Video Capture Device")
-message(STATUS "     Select 'RCA Capture (STK1160/EMP2861)'")
+message(STATUS "Output installer: build/installer/RcaCapture-Setup-1.0.0.exe")
+message(STATUS "")
+message(STATUS "User just double-clicks RcaCapture-Setup-1.0.0.exe")
+message(STATUS "  → Avanti → Installa → Fine → apre OBS")
 message(STATUS "")
